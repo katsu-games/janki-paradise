@@ -6,14 +6,6 @@
 .portrait{position:relative;overflow:hidden;container-type:size;background-image:none}
 .portrait:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100cqw,100cqh);height:max(100cqw,100cqh);background-image:var(--art);background-repeat:no-repeat;background-size:400% 200%;background-position:var(--x) 0%}
 .portrait.resort:before{background-position:var(--x) 100%}
-.tile .pipgrid{display:grid;width:87%;height:70%;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:1px;place-items:center}
-.tile .pipgrid i{display:block;width:90%;height:90%;aspect-ratio:1;border:1px solid #28556a;border-radius:50%;background:radial-gradient(circle,#234c62 0 28%,#e4e9d8 30% 41%,#356477 43% 60%,#f3f0d6 62% 75%,#254d5e 77%);min-width:2px;min-height:2px}
-.tile .pipgrid .ruby{border-color:#9b3334;background:radial-gradient(circle,#a72c32 0 30%,#f4dbaa 32% 45%,#ab3433 47% 68%,#f3e8ce 70%)}
-.tile .pipgrid.p1 i{width:240%;height:240%}
-.tile .pipgrid.sou i{width:65%;height:94%;border:1px solid #1f6845;border-radius:2px;background:repeating-linear-gradient(to bottom,#327e51 0 25%,#b2d398 26% 32%,#1e6842 33% 64%,#b2d398 65% 71%,#276f49 72%)}
-.tile .pipgrid.sou .ruby{background:repeating-linear-gradient(to bottom,#97292e 0 25%,#e5a27c 26% 32%,#97292e 33% 64%,#e5a27c 65% 71%,#97292e 72%);border-color:#992e31}
-.tile .pipgrid.sou.p1 i{width:120%;height:220%;background:repeating-linear-gradient(to bottom,#327e51 0 25%,#b2d398 26% 32%,#1e6842 33% 64%,#b2d398 65% 71%,#276f49 72%);border-color:#1f6845}
-.tile .suit{color:#526261;font-family:system-ui;font-size:.32em;line-height:1.2}
 .char-card .portrait:before{top:32%}
 /* Keep the face in the wide selection portraits; retain individual pose framing. */
 .char-card .portrait:before{top:0;transform:translate(-50%,0)}
@@ -27,3 +19,21 @@
 .hero-copy p{text-wrap:balance;word-break:auto-phrase}
 @media(max-width:480px){.brand{font-size:.86rem;gap:.4rem}.brand-mark{width:30px;height:30px;font-size:18px}.topbar button{font-size:.72rem;padding:7px 6px}.char-card .txt b{font-size:.74rem;white-space:nowrap;letter-spacing:-.03em}}
 @media(max-width:380px){.choice button{padding:9px 7px}.choice button b{font-size:.98rem;white-space:nowrap}.choice button small{font-size:.68rem}.char-card .txt{padding:6px 4px}.char-card .txt b{font-size:.68rem}}
+
+/* v0.4 牌と必殺技 */
+.tile{background:linear-gradient(135deg,#fffef8,#f3ecd6)}
+.tile .face{display:block;width:100%;height:100%;pointer-events:none}
+.tile.handtile{padding:4px 3px 5px}.tile.mini{width:33px;height:45px;padding:2px}.meld .tile{width:27px;height:37px}
+.tile.handtile:disabled{background:linear-gradient(135deg,#f3eddd,#e2d8bf)}
+.tile.picked{transform:translateY(-10px);outline:3px solid #57c8ff}
+.tile.danger-tile{outline:3px solid #ff4b4b;overflow:visible}.tile.danger-tile:after{content:"危";position:absolute;top:-9px;right:-5px;background:#d3202b;color:#fff;font:800 12px/18px system-ui;width:18px;border-radius:9px;text-align:center}
+.skillnote{color:#b3c7c6;font-size:.88rem;line-height:1.6;margin:12px 0 0}.skillnote b{color:var(--gold)}
+.skillbar{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:7px;padding-top:12px}
+.skillbar button{padding:8px 12px;min-height:42px;font-size:.9rem;font-weight:700;background:linear-gradient(#5b3f8f,#3c2768);border-color:#b79cf0;color:#fff;white-space:nowrap}
+.skillbar button small{margin-left:6px;font-weight:500;color:#e5d8ff}.skillbar button.finish:not(:disabled){background:linear-gradient(#ff9a3c,#d8341f);border-color:#ffe08a;box-shadow:0 0 18px #ff8a3c90}
+.ki{display:flex;align-items:center;gap:8px;color:#ffe9b0;font-size:.85rem;white-space:nowrap}.ki span{display:flex;gap:3px}.ki i{width:9px;height:16px;border-radius:3px;background:#0a2f27;border:1px solid #d9bb7455}.ki i.on{background:linear-gradient(#ffe68a,#f09a2c);border-color:#ffe9a8}
+.pullgrid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:8px 0}.pullgrid .tile.handtile{width:52px;height:72px}
+#cutin{position:fixed;left:0;right:0;top:36%;z-index:40;text-align:center;padding:16px 0;font:900 clamp(2rem,8vw,4.2rem)/1.2 "Yu Mincho","Hiragino Mincho ProN",serif;color:#fff6d5;background:linear-gradient(90deg,transparent,#7a2fd0e0 25%,#d8431fe0 75%,transparent);text-shadow:0 2px 14px #000;opacity:0;pointer-events:none}
+#cutin.go{animation:cutin 1s ease}@keyframes cutin{0%{opacity:0;transform:translateX(-40%)}20%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateX(40%)}}
+@media(max-width:760px){.hand{flex-wrap:wrap;gap:4px 3px;justify-content:flex-start;width:calc(7*var(--tw) + 18px);margin:auto;--tw:min(48px,calc((100vw - 46px)/7))}.hand .tile.handtile{width:var(--tw);max-width:none;height:calc(var(--tw)*1.32);padding:3px 2px 4px;margin-left:0;border-radius:5px}.hand .tile.handtile.draw{outline:2px solid #ffe08a}.tile.mini{width:25px;height:34px;padding:1px}.meld .tile{width:22px;height:30px}.skillbar{gap:5px;padding-top:9px}.ki{width:100%;justify-content:center}.skillbar button{padding:7px 8px;font-size:.78rem;min-height:40px}.actionbar button{min-height:42px;font-size:.86rem}}
+@media(prefers-reduced-motion:reduce){#cutin.go{animation-name:none}}
