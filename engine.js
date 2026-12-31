@@ -46,10 +46,37 @@ function shanten(hand,melds=[]){
  return best;
 }
 const ceil100=x=>Math.ceil(x/100)*100;
+// A winning tile can complete more than one group in a valid decomposition.
+// Evaluate each legal placement separately and choose the highest-paying interpretation.
+function placements(f,win){
+ if(f.special)return [{kind:'special',index:-1}];
+ let ret=[];
+ if(f.pair===win)ret.push({kind:'pair',index:-1});
+ f.groups.forEach((g,i)=>{if(!g.open&&g.type!=='kan'&&g.tiles.includes(win))ret.push({kind:g.type==='chi'?'seq':'tri',index:i})});
+ return ret;
+}
+function paymentBreakdown(base,n,dealer,winner,from,tsumo,honba=0,sanmaRule='loss'){
+ const basePay=Array(n).fill(0),honbaPay=Array(n).fill(0),opponents=Array.from({length:n},(_,i)=>i).filter(i=>i!==winner);
+ if(!tsumo){basePay[from]=ceil100(base*(winner===dealer?6:4));honbaPay[from]=300*honba;}
+ else if(n===2){basePay[opponents[0]]=ceil100(base*(winner===dealer?6:4));honbaPay[opponents[0]]=300*honba;}
+ else {
+  for(const k of opponents){basePay[k]=ceil100(base*(winner===dealer||k===dealer?2:1));honbaPay[k]=100*honba;}
+  // For no-loss sanma preserve the rounded four-player total, splitting the missing share.
+  if(n===3&&sanmaRule==='full'){
+   const missing=ceil100(base*(winner===dealer?2:1)),preferred=opponents.includes(dealer)?dealer:opponents[0],other=opponents.find(k=>k!==preferred);
+   const upper=Math.ceil(missing/200)*100;
+   basePay[preferred]+=upper;basePay[other]+=missing-upper;
+   const extra=100*honba,half=Math.ceil(extra/200)*100;
+   honbaPay[preferred]+=half;honbaPay[other]+=extra-half;
+  }
+ }
+ const sum=a=>a.reduce((x,y)=>x+y,0);
+ return {basePay,honbaPay,baseTotal:sum(basePay),honbaTotal:sum(honbaPay),total:sum(basePay)+sum(honbaPay)};
+}
 function score(hand,melds,ctx){
  const all=hand.concat(melds.flatMap(x=>x.tiles)),closed=!melds.some(x=>x.open);
  let best=null;
- for(const f of forms(hand,melds)){
+ for(const f of forms(hand,melds))for(const placement of placements(f,ctx.winTile)){
   const gs=f.groups, seq=gs.filter(g=>g.type==='chi'),tri=gs.filter(g=>g.type!=='chi'),y=[],add=(n,h)=>y.push({name:n,han:h});
   const yak=[];const ym=n=>yak.push(n);const c=counts(all),win=ctx.winTile;
   if(f.special==='国士無双')ym('国士無双');
@@ -57,7 +84,7 @@ function score(hand,melds,ctx){
   if(all.every(t=>t<27&&terminal(t)))ym('清老頭');
   if([31,32,33].every(t=>c[t]>=3))ym('大三元');
   let wind=[27,28,29,30].filter(t=>c[t]>=3).length;if(wind===4)ym('大四喜');else if(wind===3&&f.pair>=27&&f.pair<=30)ym('小四喜');
-  if(gs.length&&tri.length===4&&tri.every(g=>!g.open)&&(ctx.tsumo||f.pair===win))ym('四暗刻');
+  if(gs.length&&tri.length===4&&tri.every(g=>!g.open)&&(ctx.tsumo||placement.kind==='pair'))ym('四暗刻');
   if(all.every(t=>[19,20,21,23,25,32].includes(t)))ym('緑一色');
   if(gs.filter(g=>g.type==='kan').length===4)ym('四槓子');
   if(!melds.length){const s0=Math.floor(all[0]/9)*9;if(all.every(t=>t<27&&Math.floor(t/9)*9===s0)&&[3,1,1,1,1,1,1,1,3].every((k,i)=>c[s0+i]>=k))ym('九蓮宝燈')}
@@ -71,12 +98,12 @@ function score(hand,melds,ctx){
   if(f.special==='七対子')add('七対子',2);
   for(const t of [31,32,33,ctx.seat,ctx.round])if(tri.some(g=>g.tiles[0]===t))add('役牌 '+name(t),1);
   let valuable=f.pair>=31||f.pair===ctx.seat||f.pair===ctx.round;
-  let ryanmen=seq.some(g=>{if(g.open)return false;let s=g.tiles[0];return win===s&&s%9!==6||win===s+2&&s%9!==0});
+  let ryanmen=placement.kind==='seq'&&(()=>{let s=gs[placement.index].tiles[0];return win===s&&s%9!==6||win===s+2&&s%9!==0})();
   const pinfu=closed&&seq.length===4&&!valuable&&ryanmen;
-  const pairWait=f.pair===win&&!pinfu;if(pinfu)add('平和',1);
+  const pairWait=placement.kind==='pair';if(pinfu)add('平和',1);
   const seqIds=seq.filter(g=>!g.open).map(g=>g.tiles[0]);if(closed){let pairs=0;for(let i=0;i<27;i++)pairs+=Math.floor(seqIds.filter(t=>t===i).length/2);if(pairs>=2)add('二盃口',3);else if(pairs===1)add('一盃口',1)}
   if(tri.length===4)add('対々和',2);
-  let concealed=tri.filter(g=>!g.open).length;if(!ctx.tsumo&&!pairWait&&tri.some(g=>!g.open&&g.tiles[0]===win))concealed--;if(concealed>=3)add('三暗刻',2);
+  let concealed=tri.filter(g=>!g.open).length;if(!ctx.tsumo&&placement.kind==='tri')concealed--;if(concealed>=3)add('三暗刻',2);
   if(gs.filter(g=>g.type==='kan').length>=3)add('三槓子',2);
   if([31,32,33].filter(t=>c[t]>=3).length===2&&f.pair>=31)add('小三元',2);
   if(all.every(terminal)&&!all.every(t=>t>=27))add('混老頭',2);
@@ -91,8 +118,8 @@ function score(hand,melds,ctx){
   if(f.special!=='七対子'&&!(pinfu&&ctx.tsumo)){
     if(closed&&!ctx.tsumo)fu+=10;if(ctx.tsumo)fu+=2;
     if(f.pair>=31)fu+=2;if(f.pair===ctx.seat)fu+=2;if(f.pair===ctx.round)fu+=2;
-    if(pairWait||!ryanmen&&!tri.some(g=>g.tiles[0]===win))fu+=2;
-    for(const g of tri){let open=g.open||(!ctx.tsumo&&!pairWait&&g.tiles[0]===win);let z=g.type==='kan'?8:2;fu+=z*(open?1:2)*(terminal(g.tiles[0])?2:1)}
+    if(pairWait||placement.kind==='seq'&&!ryanmen)fu+=2;
+    for(const g of tri){let open=g.open||(!ctx.tsumo&&placement.kind==='tri'&&gs[placement.index]===g);let z=g.type==='kan'?8:2;fu+=z*(open?1:2)*(terminal(g.tiles[0])?2:1)}
     fu=Math.max(30,Math.ceil(fu/10)*10);
   }
   let base=fu*2**(han+2),limit='';if(han>=13){base=8000;limit='数え役満'}else if(han>=11){base=6000;limit='三倍満'}else if(han>=8){base=4000;limit='倍満'}else if(han>=6){base=3000;limit='跳満'}else if(han>=5||base>=2000){base=2000;limit='満貫'}
@@ -111,6 +138,6 @@ function choose(hand,melds,n,difficulty='normal',visible=[],danger=[],trait='bal
  }
  return best;
 }
-root.MJ={name,terminal,allowed,counts,shuffle,makeWall,dora,sort,remove,forms,waits,shanten,score,choose,ceil100};
+root.MJ={name,terminal,allowed,counts,shuffle,makeWall,dora,sort,remove,forms,waits,shanten,score,choose,ceil100,paymentBreakdown};
 if(typeof module!=='undefined')module.exports=root.MJ;
 })(typeof window==='undefined'?globalThis:window);
