@@ -20,24 +20,33 @@ const ALBUMS=[
  {name:'祭りと伝承',titles:['灯籠の橋','鯉の池','祭りの舞','静かな筆','竹林の夜明け','茶屋の笑顔']}
 ];
 const COLLECTION=ALBUMS.flatMap((album,a)=>album.titles.map((title,b)=>({title,album:a,cell:b})));
-const COLLECTION_TOTAL=TOTAL*2+COLLECTION.length;
+const PHOTO_ALBUMS=[
+ {name:'渚の休日',titles:['朝の波打ち際','水しぶき','岬の展望','ビーチバレー','プールサイドの読書','二人で自撮り','海の見えるテラス','夕暮れの散歩','木陰の一冊','ビーチボール']},
+ {name:'青い海へ',titles:['パドルボードの準備','パラソルの下','サンゴの海','サーフボードと','南国ドリンク','ジャンプサーブ','夜明けの浜','浮き輪でのんびり','静かな入り江','夕日の語らい']},
+ {name:'楽園めぐり',titles:['岩場の潮風','はじめてのSUP','滝のほとり','泳いだあとに','遠浅の海','みんなで自撮り','波とかけっこ','麦わら帽子','空と水の境目','ナイスキャッチ']},
+ {name:'夏の思い出',titles:['ヤシの小径','フリスビー','午後のひと休み','シュノーケル日和','寄せる波','海辺のカフェ','木漏れ日のプール','海へダッシュ','水面に浮かんで','夕映えの帰り道']}
+];
+const PHOTOS=PHOTO_ALBUMS.flatMap((album,a)=>album.titles.map((title,b)=>({title,album:a,cell:b})));
+const SETS={collection:{items:COLLECTION,albums:ALBUMS},photo:{items:PHOTOS,albums:PHOTO_ALBUMS}};
+const COLLECTION_TOTAL=TOTAL*2+COLLECTION.length+PHOTOS.length;
+const photoArt=(idx,extra='')=>`<div class="photo-art ${extra}"><img src="reward_photos/reward_photo_${String(idx+1).padStart(3,'0')}.webp" alt="" loading="lazy" decoding="async"></div>`;
 const collectionArt=(idx,extra='')=>{const c=COLLECTION[idx];return `<div class="portrait collectible ${extra}" style="--art:url('collection-${c.album+1}.webp');--x:${c.cell%3*50}%;--row:${c.cell>=3?100:0}%"></div>`};
-function rewardList(kind){return kind==='event'?saved.events:kind==='collection'?saved.collection:saved.unlocks}
+function rewardList(kind){return kind==='photo'?saved.photos:kind==='event'?saved.events:kind==='collection'?saved.collection:saved.unlocks}
 const pieceCount=o=>rewardList(o.kind).includes(o.idx)?PIECES_NEEDED:saved.pieces[o.kind+':'+o.idx]||0;
 const pieceMark=n=>`<span class="pieces" aria-label="ピース${n}/${PIECES_NEEDED}">${'◆'.repeat(n)}${'◇'.repeat(PIECES_NEEDED-n)}</span>`;
 const bigWin=()=>game.result.s.base>=2000;
-function rewardTitle(o){return o.kind==='collection'?COLLECTION[o.idx].title:chars[o.idx].name}
-function rewardArt(o,extra=''){return o.kind==='collection'?collectionArt(o.idx,extra):art(chars[o.idx],o.kind==='event'?'event':true,extra)}
-const albumCount=a=>saved.collection.filter(i=>COLLECTION[i]?.album===a).length;
+function rewardTitle(o){return SETS[o.kind]?SETS[o.kind].items[o.idx].title:chars[o.idx].name}
+function rewardArt(o,extra=''){return o.kind==='photo'?photoArt(o.idx,extra):o.kind==='collection'?collectionArt(o.idx,extra):art(chars[o.idx],o.kind==='event'?'event':true,extra)}
+const albumCount=(kind,a)=>rewardList(kind).filter(i=>SETS[kind].items[i]?.album===a).length;
 
 let prefs={n:3,mode:'arcade',length:'east',difficulty:'normal',opponent:0,tileMode:'assist',input:'auto',sanmaRule:'loss'};try{const q=JSON.parse(localStorage.getItem('janki-paradise-prefs')||'{}'),ok={n:[2,3,4],mode:['arcade','classic'],length:['east','single'],difficulty:['easy','normal','hard'],opponent:Array.from({length:TOTAL},(_,i)=>i),tileMode:['assist','classic','text'],input:['auto','tap','confirm'],sanmaRule:['loss','full']};for(const k in ok)if(ok[k].includes(q[k]))prefs[k]=q[k]}catch{}
 let game=null, view='home',timer=0,token=0,panelState=null,toastTimer;
 const SAVE_KEY='janki-paradise-v1';
-const saveFields=[['unlocks',TOTAL],['events',TOTAL],['collection',COLLECTION.length]];
+const saveFields=[['unlocks',TOTAL],['events',TOTAL],['collection',COLLECTION.length],['photos',PHOTOS.length]];
 const statFields=['wins','games','best','handWins','skills'];
 // パネルマッチの設定：ここの数字だけで解放の早さを調整できます。
 const PIECES_NEEDED=3,PANEL={normal:{pairs:6,limit:11,pieces:1},hard:{pairs:8,limit:15,pieces:2}};
-const pieceKinds=[['resort','unlocks',TOTAL],['event','events',TOTAL],['collection','collection',COLLECTION.length]];
+const pieceKinds=[['resort','unlocks',TOTAL],['event','events',TOTAL],['collection','collection',COLLECTION.length],['photo','photos',PHOTOS.length]];
 function normalizeSave(q={}){
  const r={};
  for(const [k,len] of saveFields)r[k]=Array.isArray(q[k])?[...new Set(q[k].filter(i=>Number.isInteger(i)&&i>=0&&i<len))]:[];
@@ -79,7 +88,7 @@ function showSaveData(){
 function savePrefs(){try{localStorage.setItem('janki-paradise-prefs',JSON.stringify(prefs))}catch{}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 const art=(c,resort=false,extra='')=>{let i=chars.indexOf(c),ev=resort==='event',file=ev?'events.webp':i>=4?'cast-b.webp':'cast-a.webp';return `<div class="portrait ${ev?'event':resort?'resort':''} ${extra}" style="--art:url('${file}');--x:${c.x*100/3}%;--row:${i>=4?100:0}%"></div>`};
-const totalUnlocked=()=>saved.unlocks.length+saved.events.length+saved.collection.length;
+const totalUnlocked=()=>saved.unlocks.length+saved.events.length+saved.collection.length+saved.photos.length;
 function confirmMode(){return prefs.input==='confirm'||prefs.input==='auto'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer:coarse)').matches}
 function setTileClass(){document.body.dataset.tileMode=prefs.tileMode}
 function skillLabel(n){return n===-1?'和了形':n===0?'テンパイ':n+'シャンテン'}
@@ -89,7 +98,7 @@ function home(){stop();view='home';game=null;setTileClass();app.innerHTML=header
 <div class="section-head"><h2>対局設定</h2><span class="muted tiny">勝利 ${saved.wins} 回　イラスト ${totalUnlocked()}/${COLLECTION_TOTAL}</span></div><div class="settings"><section class="setup"><h3>人数</h3><div class="choice">${[[2,'二人打ち','一対一の勝負'],[3,'三人打ち','北抜きドラ'],[4,'四人打ち','スタンダード']].map(([n,label,desc])=>`<button data-pref="n" data-value="${n}" class="${prefs.n===n?'active':''}"><b>${label}</b><small>${desc}</small></button>`).join('')}</div><div class="selects"><label>対局<select id="length"><option value="east">東風戦</option><option value="single">一局勝負</option></select></label><label>難易度<select id="difficulty"><option value="easy">入門</option><option value="normal">標準</option><option value="hard">上級</option></select></label></div>${prefs.n===3?'<div class="selects"><label>三麻ツモ点<select id="sanmaRule"><option value="loss">ツモ損あり（従来）</option><option value="full">ツモ損なし（均等加算）</option></select></label></div>':prefs.n===2?'<p class="muted tiny">二人打ち：ロンと同じ満額を相手が支払います。</p>':''}</section>
 <section class="setup"><h3>ゲームモード</h3><div class="choice two"><button data-pref="mode" data-value="arcade" class="${prefs.mode==='arcade'?'active':''}"><b>アーケード</b><small>特殊能力あり</small></button><button data-pref="mode" data-value="classic" class="${prefs.mode==='classic'?'active':''}"><b>本格麻雀</b><small>特殊能力なし</small></button></div><p class="skillnote">${prefs.mode==='arcade'?'気をためて必殺技：<b>選択ツモ</b>・<b>引き寄せ</b>・<b>まとめて交換</b>・<b>危険察知</b>':'必殺技なしの真剣勝負です。'}</p><div class="selects"><label>牌の表示<select id="tileMode"><option value="assist">実牌＋読みやすい数字</option><option value="classic">実牌のみ</option><option value="text">大きな文字</option></select></label><label>打牌<select id="input"><option value="auto">端末に合わせる</option><option value="confirm">確認して打牌</option><option value="tap">ワンタップ</option></select></label></div></section></div>
 <div class="section-head"><h2>対戦相手 · 8人</h2><span class="muted tiny">選択した雀士が最初の相手になります</span></div><div class="char-select">${chars.map((c,i)=>`<button class="char-card ${i===prefs.opponent?'active':''}" data-pref="opponent" data-value="${i}" aria-pressed="${i===prefs.opponent}">${art(c)}<span class="txt"><b>${c.name.split(' ')[1]}　${c.age}歳</b><small>${c.style}</small></span></button>`).join('')}</div>
-<div class="startline"><span class="muted tiny">初心者ヒント・局ごとの得点計算・パネルマッチ</span><button id="start" class="primary">対局開始</button></div><div class="savebar"><span>解放済み ${totalUnlocked()} / ${COLLECTION_TOTAL} 枚・この端末に保存</span><button id="saveData">セーブ引き継ぎ</button></div><div class="foot">雀姫パラダイス v0.8 · オリジナル作品</div></main>`;
+<div class="startline"><span class="muted tiny">初心者ヒント・局ごとの得点計算・パネルマッチ</span><button id="start" class="primary">対局開始</button></div><div class="savebar"><span>解放済み ${totalUnlocked()} / ${COLLECTION_TOTAL} 枚・この端末に保存</span><button id="saveData">セーブ引き継ぎ</button></div><div class="foot">雀姫パラダイス v0.9 · オリジナル作品</div></main>`;
  bindHeader();for(const b of app.querySelectorAll('[data-pref]'))b.onclick=()=>{let k=b.dataset.pref;prefs[k]=['n','opponent'].includes(k)?Number(b.dataset.value):b.dataset.value;savePrefs();const y=scrollY;home();scrollTo(0,y)};
  for(const k of ['length','difficulty','tileMode','input','sanmaRule']){if(!$(k))continue;$(k).value=prefs[k];$(k).onchange=e=>{prefs[k]=e.target.value;savePrefs();setTileClass()}}
  $('start').onclick=start;$('saveData').onclick=showSaveData;
@@ -227,37 +236,37 @@ function render(){if(!game)return;let g=game,p=g.players[0],us=g.turn===0&&['dis
 function dialog(html,bind,closable=true){modal.hidden=false;app.inert=true;modal.innerHTML=`<section class="dialog" role="dialog" aria-modal="true">${closable?'<button data-close class="close" aria-label="閉じる">×</button>':''}${html}</section>`;modal.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDialog);if(bind)bind()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden&&modal.querySelector('.close'))closeDialog()});
 function closeDialog(){app.inert=false;modal.hidden=true;modal.innerHTML=''}
-function showRules(){dialog(`<h2>遊び方・ルール</h2><ul class="guide-list"><li>ツモ後に手牌を1枚選んで捨てます。4面子1雀頭、七対子、国士無双などの和了形を作り、ドラ以外の役が必要です。</li><li>テンパイした門前手はリーチ可能。リーチ後は原則ツモ切りです。</li><li>ポン、チー、カン、ロンは可能な場合にボタンが表示されます。三人打ちはチーなし、萬子2〜8なし、北抜きドラあり。</li><li>アーケードでは「気」を使って必殺技を出せます。気は各局3から始まり、打牌で1、初回テンパイ到達で2たまります（最大8）。<br><b>選択ツモ（気2）</b>：山の先頭4枚から選び、向聴数を確認して交換。<br><b>引き寄せ（気4）</b>：今の手牌より向聴数が下がる牌を選んで引き寄せる。<br><b>決め牌 引き寄せ（気7・1局1回）</b>：テンパイ中、和了牌を引き寄せてツモ。リーチ後も使えます。<br>交換系の技は1ツモにつき1回。危険察知は別に使えます。<br><b>まとめて交換（気3）</b>：手牌を3枚まで山の牌と交換。<br><b>危険察知（気2）</b>：捨てるとロンされる牌がわかる。</li><li>東風戦は親が一周するまで。親和了・親テンパイ流局は連荘。二人打ちはロン・ツモとも満額。三人打ちはツモ損あり（従来）またはツモ損なし（不足分を均等加算）を選べます。二人打ち・四人打ちは25,000点、三人打ちは35,000点開始。</li><li>和了すると1回、パネルマッチに挑戦できます。標準は${PANEL.normal.pairs}組を${PANEL.normal.limit}手以内でピース${PANEL.normal.pieces}個、チャレンジは${PANEL.hard.pairs}組を${PANEL.hard.limit}手以内でピース${PANEL.hard.pieces}個。満貫以上の和了なら成功時に+1個。ピース${PIECES_NEEDED}個でイラスト1枚を解放します（全${COLLECTION_TOTAL}枚）。専用イラストは対戦相手に関係なく選べます。戦績と解放状況はこの端末に保存します。タイトル画面の「セーブ引き継ぎ」からバックアップ・復元できます。</li></ul><p class="muted tiny">初期版：赤ドラ、途中流局、複数ロン、細かな特殊役・競技ルールの一部は未実装です。CPUは鳴きなしで打ちます。</p><div class="actions"><button class="primary" data-close>閉じる</button></div>`)}
+function showRules(){dialog(`<h2>遊び方・ルール</h2><ul class="guide-list"><li>ツモ後に手牌を1枚選んで捨てます。4面子1雀頭、七対子、国士無双などの和了形を作り、ドラ以外の役が必要です。</li><li>テンパイした門前手はリーチ可能。リーチ後は原則ツモ切りです。</li><li>ポン、チー、カン、ロンは可能な場合にボタンが表示されます。三人打ちはチーなし、萬子2〜8なし、北抜きドラあり。</li><li>アーケードでは「気」を使って必殺技を出せます。気は各局3から始まり、打牌で1、初回テンパイ到達で2たまります（最大8）。<br><b>選択ツモ（気2）</b>：山の先頭4枚から選び、向聴数を確認して交換。<br><b>引き寄せ（気4）</b>：今の手牌より向聴数が下がる牌を選んで引き寄せる。<br><b>決め牌 引き寄せ（気7・1局1回）</b>：テンパイ中、和了牌を引き寄せてツモ。リーチ後も使えます。<br>交換系の技は1ツモにつき1回。危険察知は別に使えます。<br><b>まとめて交換（気3）</b>：手牌を3枚まで山の牌と交換。<br><b>危険察知（気2）</b>：捨てるとロンされる牌がわかる。</li><li>東風戦は親が一周するまで。親和了・親テンパイ流局は連荘。二人打ちはロン・ツモとも満額。三人打ちはツモ損あり（従来）またはツモ損なし（不足分を均等加算）を選べます。二人打ち・四人打ちは25,000点、三人打ちは35,000点開始。</li><li>和了すると1回、パネルマッチに挑戦できます。標準は${PANEL.normal.pairs}組を${PANEL.normal.limit}手以内でピース${PANEL.normal.pieces}個、チャレンジは${PANEL.hard.pairs}組を${PANEL.hard.limit}手以内でピース${PANEL.hard.pieces}個。満貫以上の和了なら成功時に+1個。ピース${PIECES_NEEDED}個で1枚解放します（全${COLLECTION_TOTAL}枚。イラストとリゾート写真から選べます）。どの画像も対戦相手に関係なく選べます。戦績と解放状況はこの端末に保存します。タイトル画面の「セーブ引き継ぎ」からバックアップ・復元できます。</li></ul><p class="muted tiny">初期版：赤ドラ、途中流局、複数ロン、細かな特殊役・競技ルールの一部は未実装です。CPUは鳴きなしで打ちます。</p><div class="actions"><button class="primary" data-close>閉じる</button></div>`)}
 function showStats(){dialog(`<h2>あなたの戦績</h2><div class="result-grid"><span>対局数</span><span>${saved.games}</span><span>優勝</span><span>${saved.wins}</span><span>最大和了点</span><span>${saved.best.toLocaleString()}</span><span>和了回数</span><span>${saved.handWins}</span><span>必殺技発動</span><span>${saved.skills}</span><span>解放イラスト</span><span>${totalUnlocked()} / ${COLLECTION_TOTAL}</span></div><div class="actions"><button data-close>閉じる</button></div>`)}
 let galleryKind='collection',galleryAlbum=0,rewardKind='collection',rewardAlbum=0,rewardChallenge=false;
 function showGallery(kind){
- if(['event','resort','collection'].includes(kind))galleryKind=kind;
- const isCollection=galleryKind==='collection',items=isCollection?COLLECTION.map((c,idx)=>({idx,kind:'collection'})).filter(o=>COLLECTION[o.idx].album===galleryAlbum):chars.map((c,idx)=>({idx,kind:galleryKind}));
- const unlocked=rewardList(galleryKind);
- dialog(`<h2>雀姫ギャラリー</h2><p class="muted">収集状況　<strong>${totalUnlocked()} / ${COLLECTION_TOTAL}</strong> 枚</p><div class="collection-progress"><i style="width:${100*totalUnlocked()/COLLECTION_TOTAL}%"></i></div><div class="gallerytabs"><button data-gallery="collection" class="${isCollection?'primary':''}">コレクション ${saved.collection.length}/36</button><button data-gallery="resort" class="${galleryKind==='resort'?'primary':''}">リゾート ${saved.unlocks.length}/8</button><button data-gallery="event" class="${galleryKind==='event'?'primary':''}">雀士の日常 ${saved.events.length}/8</button></div>${isCollection?`<div class="albumtabs">${ALBUMS.map((a,i)=>`<button class="${i===galleryAlbum?'active':''}" data-album="${i}"><b>${a.name}</b><small>${albumCount(i)}/6</small></button>`).join('')}</div>`:''}<div class="gallery-grid collection-grid">${items.map(o=>{let open=unlocked.includes(o.idx);return `<div class="gallery-card ${open?'':'locked'}"><div class="lock-wrap">${rewardArt(o)}${open?'':'<b>未解放</b>'}</div><p>${rewardTitle(o)}</p>${open?`<button data-viewphoto="${o.idx}">イラストを見る</button>`:'<small class="locked-note">${pieceMark(pieceCount(o))}<br>ピース${PIECES_NEEDED}個で解放</small>'}</div>`}).join('')}</div><div class="actions"><button data-close>閉じる</button></div>`,()=>{
- modal.querySelectorAll('[data-gallery]').forEach(b=>b.onclick=()=>showGallery(b.dataset.gallery));
- modal.querySelectorAll('[data-album]').forEach(b=>b.onclick=()=>{galleryAlbum=+b.dataset.album;showGallery('collection')});
+ if(['event','resort','collection','photo'].includes(kind))galleryKind=kind;
+ const set=SETS[galleryKind];if(set&&galleryAlbum>=set.albums.length)galleryAlbum=0;
+ const items=set?set.items.map((c,idx)=>({idx,kind:galleryKind})).filter(o=>set.items[o.idx].album===galleryAlbum):chars.map((c,idx)=>({idx,kind:galleryKind}));
+ const unlocked=rewardList(galleryKind),tab=(k,label,n,len)=>`<button data-gallery="${k}" class="${galleryKind===k?'primary':''}">${label} ${n}/${len}</button>`;
+ dialog(`<h2>雀姫ギャラリー</h2><p class="muted">収集状況　<strong>${totalUnlocked()} / ${COLLECTION_TOTAL}</strong> 枚</p><div class="collection-progress"><i style="width:${100*totalUnlocked()/COLLECTION_TOTAL}%"></i></div><div class="gallerytabs four">${tab('collection','イラスト集',saved.collection.length,COLLECTION.length)}${tab('photo','リゾート写真',saved.photos.length,PHOTOS.length)}${tab('resort','雀士リゾート',saved.unlocks.length,TOTAL)}${tab('event','雀士の日常',saved.events.length,TOTAL)}</div>${set?`<div class="albumtabs ${galleryKind==='photo'?'two':''}">${set.albums.map((a,i)=>`<button class="${i===galleryAlbum?'active':''}" data-album="${i}"><b>${a.name}</b><small>${albumCount(galleryKind,i)}/${a.titles.length}</small></button>`).join('')}</div>`:''}<div class="gallery-grid collection-grid">${items.map(o=>{let open=unlocked.includes(o.idx);return `<div class="gallery-card ${open?'':'locked'}"><div class="lock-wrap">${rewardArt(o)}${open?'':'<b>未解放</b>'}</div><p>${rewardTitle(o)}</p>${open?`<button data-viewphoto="${o.idx}">${o.kind==='photo'?'写真':'イラスト'}を見る</button>`:`<small class="locked-note">${pieceMark(pieceCount(o))}<br>ピース${PIECES_NEEDED}個で解放</small>`}</div>`}).join('')}</div><div class="actions"><button data-close>閉じる</button></div>`,()=>{
+ modal.querySelectorAll('[data-gallery]').forEach(b=>b.onclick=()=>{if(b.dataset.gallery!==galleryKind)galleryAlbum=0;showGallery(b.dataset.gallery)});
+ modal.querySelectorAll('[data-album]').forEach(b=>b.onclick=()=>{galleryAlbum=+b.dataset.album;showGallery()});
  modal.querySelectorAll('[data-viewphoto]').forEach(b=>b.onclick=()=>showPhoto({kind:galleryKind,idx:+b.dataset.viewphoto}));
  })
 }
 function showPhoto(o){
- let items=rewardList(o.kind).filter(i=>o.kind!=='collection'||COLLECTION[i].album===COLLECTION[o.idx].album).sort((a,b)=>a-b),pos=items.indexOf(o.idx);
- dialog(`<h2>${rewardTitle(o)}</h2>${rewardArt(o,'fullart')}<div class="actions photo-actions"><button id="prevPhoto" ${pos<=0?'disabled':''}>前の絵</button><button id="returnGallery">ギャラリーへ</button><button id="nextPhoto" ${pos>=items.length-1?'disabled':''}>次の絵</button></div>`,()=>{
+ let set=SETS[o.kind],items=rewardList(o.kind).filter(i=>!set||set.items[i].album===set.items[o.idx].album).sort((a,b)=>a-b),pos=items.indexOf(o.idx),name=o.kind==='photo'?'写真':'絵';
+ dialog(`<h2>${rewardTitle(o)}</h2>${rewardArt(o,'fullart')}<div class="actions photo-actions"><button id="prevPhoto" ${pos<=0?'disabled':''}>前の${name}</button><button id="returnGallery">ギャラリーへ</button><button id="nextPhoto" ${pos>=items.length-1?'disabled':''}>次の${name}</button></div>`,()=>{
  $('returnGallery').onclick=()=>showGallery(o.kind);$('prevPhoto').onclick=()=>{if(pos>0)showPhoto({...o,idx:items[pos-1]})};$('nextPhoto').onclick=()=>{if(pos<items.length-1)showPhoto({...o,idx:items[pos+1]})};
  })
 }
 function memoryStart(kind){
  if(!game||!game.result||game.result.bonusUsed)return;
- if(kind==='collection'||kind==='character')rewardKind=kind;
- const available=COLLECTION.map((c,idx)=>({idx,kind:'collection'})).filter(o=>!saved.collection.includes(o.idx));
+ if(['collection','photo','character'].includes(kind)){if(kind!==rewardKind)rewardAlbum=0;rewardKind=kind}
+ const locked=k=>SETS[k].items.map((c,idx)=>({idx,kind:k})).filter(o=>!rewardList(k).includes(o.idx));
  const character=[];for(let idx=0;idx<TOTAL;idx++)for(let k of ['resort','event'])if(!rewardList(k).includes(idx))character.push({idx,kind:k});
- if(!available.length&&!character.length){toast('全イラスト解放済み！');return}
- if(rewardKind==='collection'&&!available.length)rewardKind='character';
- if(rewardKind==='character'&&!character.length)rewardKind='collection';
- if(rewardKind==='collection'&&!available.some(o=>COLLECTION[o.idx].album===rewardAlbum))rewardAlbum=COLLECTION[available[0].idx].album;
- const choices=rewardKind==='collection'?available.filter(o=>COLLECTION[o.idx].album===rewardAlbum):character;
- dialog(`<h2>和了ボーナス</h2><p>手数内に全部そろえると、選んだイラストのピースを獲得。ピース${PIECES_NEEDED}個で解放です。挑戦は1回の和了につき1回。</p>${bigWin()?'<p class="accent">満貫以上の和了！ 成功するとピース +1</p>':''}<div class="panel-modes"><button id="easyPanel" class="${!rewardChallenge?'primary':''}"><b>標準</b><small>${PANEL.normal.pairs}組・${PANEL.normal.limit}手以内<br>ピース${PANEL.normal.pieces+(bigWin()?1:0)}個</small></button><button id="challengePanel" class="${rewardChallenge?'primary':''}"><b>チャレンジ</b><small>${PANEL.hard.pairs}組・${PANEL.hard.limit}手以内<br>ピース${PANEL.hard.pieces+(bigWin()?1:0)}個</small></button></div><div class="gallerytabs"><button id="rewardCollection" class="${rewardKind==='collection'?'primary':''}" ${available.length?'':'disabled'}>コレクション ${available.length}枚</button><button id="rewardCharacter" class="${rewardKind==='character'?'primary':''}" ${character.length?'':'disabled'}>対戦キャラ ${character.length}枚</button></div>${rewardKind==='collection'?`<div class="albumtabs">${ALBUMS.map((a,i)=>`<button data-reward-album="${i}" class="${i===rewardAlbum?'active':''}" ${albumCount(i)===6?'disabled':''}><b>${a.name}</b><small>${6-albumCount(i)}枚</small></button>`).join('')}</div>`:''}<div class="rewardchoices">${choices.map((o,i)=>`<button data-reward="${i}"><div class="reward-preview">${o.kind==='collection'?collectionArt(o.idx):art(chars[o.idx])}</div><b>${rewardTitle(o)}</b><small>${o.kind==='event'?'日常イベント':o.kind==='resort'?'リゾート':ALBUMS[COLLECTION[o.idx].album].name}</small>${pieceMark(pieceCount(o))}</button>`).join('')}</div><div class="actions"><button id="backBonus">結果に戻る</button></div>`,()=>{
- $('backBonus').onclick=resultDialog;$('easyPanel').onclick=()=>{rewardChallenge=false;memoryStart()};$('challengePanel').onclick=()=>{rewardChallenge=true;memoryStart()};$('rewardCollection').onclick=()=>memoryStart('collection');$('rewardCharacter').onclick=()=>memoryStart('character');modal.querySelectorAll('[data-reward-album]').forEach(b=>b.onclick=()=>{rewardAlbum=+b.dataset.rewardAlbum;memoryStart('collection')});
+ const pool={collection:locked('collection'),photo:locked('photo'),character};
+ if(!pool[rewardKind].length){rewardKind=Object.keys(pool).find(k=>pool[k].length);if(!rewardKind){rewardKind='collection';toast('全画像解放済み！');return}}
+ const set=SETS[rewardKind];if(set&&!pool[rewardKind].some(o=>set.items[o.idx].album===rewardAlbum))rewardAlbum=set.items[pool[rewardKind][0].idx].album;
+ const choices=set?pool[rewardKind].filter(o=>set.items[o.idx].album===rewardAlbum):character;
+ dialog(`<h2>和了ボーナス</h2><p>手数内に全部そろえると、選んだ画像のピースを獲得。ピース${PIECES_NEEDED}個で解放です。挑戦は1回の和了につき1回。</p>${bigWin()?'<p class="accent">満貫以上の和了！ 成功するとピース +1</p>':''}<div class="panel-modes"><button id="easyPanel" class="${!rewardChallenge?'primary':''}"><b>標準</b><small>${PANEL.normal.pairs}組・${PANEL.normal.limit}手以内<br>ピース${PANEL.normal.pieces+(bigWin()?1:0)}個</small></button><button id="challengePanel" class="${rewardChallenge?'primary':''}"><b>チャレンジ</b><small>${PANEL.hard.pairs}組・${PANEL.hard.limit}手以内<br>ピース${PANEL.hard.pieces+(bigWin()?1:0)}個</small></button></div><div class="gallerytabs three">${[['collection','イラスト集'],['photo','リゾート写真'],['character','対戦キャラ']].map(([k,label])=>`<button data-reward-kind="${k}" class="${rewardKind===k?'primary':''}" ${pool[k].length?'':'disabled'}>${label}<br>残り${pool[k].length}枚</button>`).join('')}</div>${set?`<div class="albumtabs ${rewardKind==='photo'?'two':''}">${set.albums.map((a,i)=>{const n=a.titles.length-albumCount(rewardKind,i);return `<button data-reward-album="${i}" class="${i===rewardAlbum?'active':''}" ${n?'':'disabled'}><b>${a.name}</b><small>残り${n}枚</small></button>`}).join('')}</div>`:''}<div class="rewardchoices">${choices.map((o,i)=>`<button data-reward="${i}"><div class="reward-preview">${SETS[o.kind]?rewardArt(o):art(chars[o.idx])}</div><b>${rewardTitle(o)}</b><small>${o.kind==='event'?'日常イベント':o.kind==='resort'?'リゾート':set.albums[set.items[o.idx].album].name}</small>${pieceMark(pieceCount(o))}</button>`).join('')}</div><div class="actions"><button id="backBonus">結果に戻る</button></div>`,()=>{
+ $('backBonus').onclick=resultDialog;$('easyPanel').onclick=()=>{rewardChallenge=false;memoryStart()};$('challengePanel').onclick=()=>{rewardChallenge=true;memoryStart()};modal.querySelectorAll('[data-reward-kind]').forEach(b=>b.onclick=()=>memoryStart(b.dataset.rewardKind));modal.querySelectorAll('[data-reward-album]').forEach(b=>b.onclick=()=>{rewardAlbum=+b.dataset.rewardAlbum;memoryStart()});
  modal.querySelectorAll('[data-reward]').forEach(b=>b.onclick=()=>{let o=choices[+b.dataset.reward],rule=PANEL[rewardChallenge?'hard':'normal'];game.result.bonusUsed=true;panelState={...o,...rule,pieces:rule.pieces+(bigWin()?1:0),deck:M.shuffle(Array.from({length:rule.pairs},(_,i)=>[i,i]).flat()),shown:[],matched:[],moves:0,busy:false};renderMemory()});
  },false)
 }
@@ -266,10 +275,9 @@ function renderMemory(){
  dialog(`<h2>パネルマッチ</h2><p>同じ牌を2枚ずつ見つけよう。${s.limit}手以内に${s.pairs}組そろえるとピース${s.pieces}個獲得！</p><div class="panel-status"><span>${s.matched.length/2}/${s.pairs} 組</span><b class="${left<=3?'few':''}">残り ${left} 手</b></div><div class="memory">${s.deck.map((v,i)=>{let m=s.matched.includes(i),f=s.shown.includes(i);return `<button class="${m?'matched':f?'flipped':''}" data-card="${i}" ${m||f||s.busy?'disabled':''}>${m||f?icons[v]:'雀'}</button>`}).join('')}</div><div class="actions"><button id="skipMemory">あきらめる（ピースなし）</button></div>`,()=>{$('skipMemory').onclick=()=>{panelState=null;resultDialog()};modal.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>flip(+b.dataset.card))},false)
 }
 function extraReward(s){
- let choices=[];
- if(s.kind==='collection')choices=COLLECTION.map((c,idx)=>({idx,kind:'collection'})).filter(o=>COLLECTION[o.idx].album===COLLECTION[s.idx].album&&!saved.collection.includes(o.idx));
- if(!choices.length){for(let idx=0;idx<COLLECTION.length;idx++)if(!saved.collection.includes(idx))choices.push({idx,kind:'collection'});
- for(let idx=0;idx<TOTAL;idx++)for(let kind of ['resort','event'])if(!rewardList(kind).includes(idx))choices.push({idx,kind});}
+ let all=k=>SETS[k].items.map((c,idx)=>({idx,kind:k})).filter(o=>!rewardList(k).includes(o.idx)),choices=[];
+ if(SETS[s.kind]){let same=all(s.kind),items=SETS[s.kind].items;choices=same.filter(o=>items[o.idx].album===items[s.idx].album);if(!choices.length)choices=same}
+ if(!choices.length){choices=[...all('collection'),...all('photo')];for(let idx=0;idx<TOTAL;idx++)for(let kind of ['resort','event'])if(!rewardList(kind).includes(idx))choices.push({idx,kind})}
  return choices.length?choices[Math.floor(Math.random()*choices.length)]:null;
 }
 // ピースを加える。必要数に届いたら解放し、余った数を返す。
@@ -277,7 +285,7 @@ function addPieces(o,n){let total=pieceCount(o)+n,key=o.kind+':'+o.idx;if(total>
 function panelSuccess(s){
  let over=addPieces(s,s.pieces),extra=over?extraReward(s):null;if(extra)addPieces(extra,over);
  let stored=save(),n=pieceCount(s),open=n>=PIECES_NEEDED;
- dialog(`<h2>${open?'イラスト解放！':'ピース獲得！'}</h2><p>${rewardTitle(s)}　${pieceMark(n)}</p>${open?rewardArt(s,'fullart'):`<div class="lock-wrap piece-lock"><div>${rewardArt(s,'fullart')}</div><b>あと${PIECES_NEEDED-n}個で解放</b></div>`}${extra?`<p>余ったピース${over}個は「${rewardTitle(extra)}」に加えました。</p>`:''}<p class="muted">${totalUnlocked()} / ${COLLECTION_TOTAL} 枚を解放済み</p>${stored?'':'<p class="accent">端末に保存できませんでした。タイトル画面の「セーブ引き継ぎ」でバックアップを保存してください。</p>'}<div class="actions"><button id="backResult" class="primary">対局結果へ</button></div>`,()=>{$('backResult').onclick=resultDialog},false);
+ dialog(`<h2>${open?(s.kind==='photo'?'写真解放！':'イラスト解放！'):'ピース獲得！'}</h2><p>${rewardTitle(s)}　${pieceMark(n)}</p>${open?rewardArt(s,'fullart'):`<div class="lock-wrap piece-lock"><div>${rewardArt(s,'fullart')}</div><b>あと${PIECES_NEEDED-n}個で解放</b></div>`}${extra?`<p>余ったピース${over}個は「${rewardTitle(extra)}」に加えました。</p>`:''}<p class="muted">${totalUnlocked()} / ${COLLECTION_TOTAL} 枚を解放済み</p>${stored?'':'<p class="accent">端末に保存できませんでした。タイトル画面の「セーブ引き継ぎ」でバックアップを保存してください。</p>'}<div class="actions"><button id="backResult" class="primary">対局結果へ</button></div>`,()=>{$('backResult').onclick=resultDialog},false);
 }
 function panelFail(s){dialog(`<h2>手数切れ…</h2><p>${s.matched.length/2}/${s.pairs} 組までそろいました。今までのピースは減りません。次の和了でまた挑戦できます。</p><p>${rewardTitle(s)}　${pieceMark(pieceCount(s))}</p><div class="actions"><button id="backResult" class="primary">対局結果へ</button></div>`,()=>{$('backResult').onclick=resultDialog},false)}
 function flip(i){let s=panelState;if(!s||s.busy||s.matched.includes(i)||s.shown.includes(i))return;s.shown.push(i);if(s.shown.length===1){renderMemory();return}s.moves++;let [a,b]=s.shown;

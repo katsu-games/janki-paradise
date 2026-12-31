@@ -162,3 +162,11 @@ body[data-tile-mode="text"] .tile .tile-text{display:flex}
 .panel-status{display:flex;justify-content:space-between;align-items:center;margin:6px 0}.panel-status b{font-size:1.2rem;color:#ffe9b0}.panel-status b.few{color:#ff8f7a}
 .piece-lock{position:relative;max-width:360px;margin:auto;overflow:hidden;border-radius:12px}.piece-lock>div{filter:blur(12px) brightness(.6)}.piece-lock>b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:1.2rem;text-shadow:0 2px 8px #000}
 .gallery-card button{white-space:nowrap;font-size:.86rem;padding:.6rem .7rem}.gallery-card p{word-break:auto-phrase}
+/* v0.9 リゾート写真 */
+.albumtabs.two{grid-template-columns:repeat(4,minmax(0,1fr))}
+.photo-art{overflow:hidden;aspect-ratio:3/2;background:#0c1418}.photo-art img{display:block;width:100%;height:100%;object-fit:cover}
+.photo-art.fullart{aspect-ratio:auto;height:auto;max-width:100%;border-radius:12px;background:none}.photo-art.fullart img{width:auto;height:auto;max-width:100%;max-height:66vh;margin:auto;border-radius:12px}
+.rewardchoices .photo-art{margin-bottom:8px}.rewardchoices .photo-art img{filter:brightness(.75) blur(6px);transform:scale(1.08)}
+.gallery-card.locked .photo-art img{filter:brightness(.35) blur(9px);transform:scale(1.1)}
+.gallerytabs.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.gallerytabs.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gallerytabs.three button,.gallerytabs.four button{padding:.6rem .3rem;font-size:.84rem;min-width:0}
+@media(max-width:600px){.gallerytabs.four{grid-template-columns:1fr 1fr}.albumtabs.two{grid-template-columns:1fr 1fr}.gallerytabs.three button{font-size:.76rem}}
